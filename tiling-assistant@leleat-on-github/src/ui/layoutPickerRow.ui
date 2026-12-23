@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="tiling-assistant@leleat-on-github">
+  <requires lib="gtk" version="4.0"/>
+  <template class="LayoutPickerRow" parent="AdwActionRow">
+    <child type="prefix">
+      <object class="GtkDrawingArea" id="preview">
+        <property name="content-width">42</property>
+        <property name="content-height">28</property>
+        <property name="valign">center</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkBox">
+        <property name="valign">center</property>
+        <child>
+          <object class="GtkButton" id="upButton">
+            <property name="valign">center</property>
+            <property name="focus-on-click">0</property>
+            <property name="icon-name">go-up-symbolic</property>
+            <property name="tooltip-text" translatable="yes" comments="Translators: Tooltip of a button in the Layout Picker settings">Move the layout to the left in the Layout Picker</property>
+            <signal name="clicked" handler="_onUpButtonClicked" swapped="no"/>
+            <style>
+              <class name="flat"/>
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton" id="downButton">
+            <property name="valign">center</property>
+            <property name="focus-on-click">0</property>
+            <property name="icon-name">go-down-symbolic</property>
+            <property name="tooltip-text" translatable="yes" comments="Translators: Tooltip of a button in the Layout Picker settings">Move the layout to the right in the Layout Picker</property>
+            <signal name="clicked" handler="_onDownButtonClicked" swapped="no"/>
+            <style>
+              <class name="flat"/>
+            </style>
+          </object>
+        </child>
+        <child>
+          <object class="GtkButton" id="removeButton">
+            <property name="valign">center</property>
+            <property name="focus-on-click">0</property>
+            <property name="icon-name">edit-delete-symbolic</property>
+            <property name="tooltip-text" translatable="yes" comments="Translators: Tooltip of a button in the Layout Picker settings">Remove the layout from the Layout Picker</property>
+            <signal name="clicked" handler="_onRemoveButtonClicked" swapped="no"/>
+            <style>
+              <class name="flat"/>
+            </style>
+          </object>
+        </child>
+      </object>
+    </child>
+  </template>
+</interface>

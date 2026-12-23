@@ -2,10 +2,10 @@ import { Clutter, GLib, GObject, Gio, Meta, Mtk } from '../dependencies/gi.js';
 import { Main, WindowManager } from '../dependencies/shell.js';
 import { WINDOW_ANIMATION_TIME } from '../dependencies/unexported/windowManager.js';
 
-import { MoveModes, Orientation, Settings } from '../common.js';
+import { LayoutPickerLayouts, MoveModeActivator, MoveModes, Orientation, Settings } from '../common.js';
 import { Rect, Util } from './utility.js';
 import { TilingWindowManager as Twm } from './tilingWindowManager.js';
-import { LayoutPicker, LayoutPickerTileType } from './layoutPicker.js';
+import { LayoutPicker } from './layoutPicker.js';
 
 const [MajorShellVersion] = Util.getShellVersion();
 
@@ -74,29 +74,23 @@ export default class TilingMoveHandler {
         this._favoritePreviews = [];
         this._tilePreview = new TilePreview();
 
+        // Convert the deprecated int settings for the activators
+        MoveModeActivator.migrateLegacySettings(Settings.getGioObject());
+
         // The mouse button mod to move/resize a window may be changed to Alt.
-        // So switch Alt and Super in our own prefs, if the user switched from
-        // Super to Alt.
-        const modKeys = [
-            'move-adaptive-tiling-mod',
-            'move-favorite-layout-mod',
-            'ignore-ta-mod'
-        ];
+        // So disable an activator in our own prefs, if it consists of just
+        // the modifier that is used by GNOME to move windows.
         const handleWindowActionKeyConflict = () => {
             const currMod = this._wmPrefs.get_string('mouse-button-modifier');
+            const conflictingToken = { '<Alt>': 'alt', '<Super>': 'super' }[currMod];
 
-            if (currMod === '<Alt>') {
-                for (const key of modKeys) {
-                    const mod = Settings.getInt(key);
-                    if (mod === 2) // Alt
-                        Settings.setInt(key, 0);
-                }
-            } else if (currMod === '<Super>') {
-                for (const key of modKeys) {
-                    const mod = Settings.getInt(key);
-                    if (mod === 4) // Super
-                        Settings.setInt(key, 0);
-                }
+            if (!conflictingToken)
+                return;
+
+            for (const key of Object.values(MoveModeActivator.KEYS)) {
+                const tokens = Settings.getStrv(key);
+                if (tokens.length === 1 && tokens[0] === conflictingToken)
+                    Settings.setStrv(key, []);
             }
         };
 
@@ -165,8 +159,7 @@ export default class TilingMoveHandler {
 
         // The picker is driven by the pointer, so it is useless for a
         // keyboard-driven move.
-        if (grabOp !== Meta.GrabOp.KEYBOARD_MOVING &&
-                Settings.getBoolean('enable-layout-picker'))
+        if (grabOp !== Meta.GrabOp.KEYBOARD_MOVING)
             this._layoutPicker.onMoveStarted();
 
         // Also work with a window, which was maximized by GNOME natively
@@ -384,44 +377,7 @@ export default class TilingMoveHandler {
 
         this._lastPointerPos = currPointerPos;
 
-        const ctrl = Clutter.ModifierType.CONTROL_MASK;
-        const altL = Clutter.ModifierType.MOD1_MASK;
-        const altGr = Clutter.ModifierType.MOD5_MASK;
-        const meta = Clutter.ModifierType.MOD4_MASK;
-        const rmb = Util.is_wayland_compositor()
-            ? Clutter.ModifierType.BUTTON2_MASK
-            : Clutter.ModifierType.BUTTON3_MASK;
-        const pressed = [ // idxs come from settings
-            false, // Dummy for disabled state so that we can use the correct idxs
-            Util.isModPressed(ctrl),
-            Util.isModPressed(altL) || Util.isModPressed(altGr),
-            Util.isModPressed(rmb),
-            Util.isModPressed(meta)
-        ];
-
-        const defaultMode = Settings.getInt('default-move-mode');
-        const adaptiveMod = Settings.getInt('move-adaptive-tiling-mod');
-        const favMod = Settings.getInt('move-favorite-layout-mod');
-        const ignoreTAMod = Settings.getInt('ignore-ta-mod');
-        const noMod = !pressed[adaptiveMod] && !pressed[ignoreTAMod] && !pressed[ignoreTAMod];
-
-        const useAdaptiveTiling = defaultMode !== MoveModes.ADAPTIVE_TILING && pressed[adaptiveMod] ||
-            noMod && defaultMode === MoveModes.ADAPTIVE_TILING;
-        const usefavLayout = defaultMode !== MoveModes.FAVORITE_LAYOUT && pressed[favMod] ||
-            noMod && defaultMode === MoveModes.FAVORITE_LAYOUT;
-        const useIgnoreTa = defaultMode !== MoveModes.IGNORE_TA && pressed[ignoreTAMod] ||
-            noMod && defaultMode === MoveModes.IGNORE_TA;
-
-        let newMode;
-
-        if (useAdaptiveTiling)
-            newMode = MoveModes.ADAPTIVE_TILING;
-        else if (usefavLayout)
-            newMode = MoveModes.FAVORITE_LAYOUT;
-        else if (useIgnoreTa)
-            newMode = MoveModes.IGNORE_TA;
-        else
-            newMode = MoveModes.EDGE_TILING;
+        const newMode = this._getRequestedMoveMode();
 
         if (this._currPreviewMode !== newMode)
             this._preparePreviewModeChange(newMode, window);
@@ -441,6 +397,93 @@ export default class TilingMoveHandler {
         this._currPreviewMode = newMode;
 
         return GLib.SOURCE_CONTINUE;
+    }
+
+    /**
+     * Determines the move mode from the default move mode and the pressed
+     * activators. Pressing the activator of a mode switches to that mode.
+     * Pressing the activator of the default mode falls back to Edge Tiling.
+     * If multiple activators are pressed, the most specific one wins.
+     *
+     * @returns {number} the MoveModes value.
+     */
+    _getRequestedMoveMode() {
+        const state = global.get_pointer()[2];
+        const defaultMode = Settings.getInt('default-move-mode');
+        let requestedMode = null;
+        let requestedTokenCount = 0;
+        let anyActivatorPressed = false;
+
+        for (const [mode, key] of Object.entries(MoveModeActivator.KEYS)) {
+            const tokens = MoveModeActivator.sanitize(Settings.getStrv(key));
+            if (!tokens.length || !this._isActivatorPressed(tokens, state))
+                continue;
+
+            anyActivatorPressed = true;
+
+            if (parseInt(mode) !== defaultMode && tokens.length > requestedTokenCount) {
+                requestedMode = parseInt(mode);
+                requestedTokenCount = tokens.length;
+            }
+        }
+
+        if (requestedMode !== null)
+            return requestedMode;
+
+        return anyActivatorPressed ? MoveModes.EDGE_TILING : defaultMode;
+    }
+
+    /**
+     * @param {string[]} tokens the tokens of an activator (see MoveModeActivator).
+     * @param {number} state the Clutter.ModifierType state.
+     * @returns {boolean} whether all the tokens of the activator are pressed.
+     */
+    _isActivatorPressed(tokens, state) {
+        const isWayland = Util.is_wayland_compositor();
+        // The right and the middle mouse button masks are swapped on Wayland
+        const rmb = isWayland
+            ? Clutter.ModifierType.BUTTON2_MASK
+            : Clutter.ModifierType.BUTTON3_MASK;
+        const mmb = isWayland
+            ? Clutter.ModifierType.BUTTON3_MASK
+            : Clutter.ModifierType.BUTTON2_MASK;
+        const masks = {
+            shift: Clutter.ModifierType.SHIFT_MASK,
+            ctrl: Clutter.ModifierType.CONTROL_MASK,
+            // Also accept AltGr for Alt
+            alt: Clutter.ModifierType.MOD1_MASK | Clutter.ModifierType.MOD5_MASK,
+            super: Clutter.ModifierType.MOD4_MASK,
+            rmb,
+            mmb
+        };
+
+        return tokens.every(token => masks[token] && (state & masks[token]) !== 0);
+    }
+
+    /**
+     * @param {Rect} workArea
+     * @returns {Rect|null} the rect the hovered layout picker rect maps to.
+     */
+    _getPickedTileRect(workArea) {
+        const ratios = this._layoutPicker.getSelectedRect();
+        if (!ratios)
+            return null;
+
+        // The default tiles adapt to the already tiled windows like the
+        // keyboard shortcuts do. Other rects are just scaled to the work area.
+        const shortcut = LayoutPickerLayouts.getTileShortcut(ratios);
+        if (shortcut === 'tile-maximize')
+            return workArea.copy();
+        else if (shortcut)
+            return Twm.getTileFor(shortcut, workArea, this._monitorNr);
+
+        const x = workArea.x + Math.floor(ratios.x * workArea.width);
+        const y = workArea.y + Math.floor(ratios.y * workArea.height);
+        const x2 = Math.min(workArea.x2, x + Math.ceil(ratios.width * workArea.width));
+        const y2 = Math.min(workArea.y2, y + Math.ceil(ratios.height * workArea.height));
+        const rect = new Rect(x, y, x2 - x, y2 - y);
+        rect.tryAlignWith(workArea);
+        return rect;
     }
 
     _preparePreviewModeChange(newMode, window) {
@@ -542,20 +585,27 @@ export default class TilingMoveHandler {
         const wRect = window.get_frame_rect();
         const workArea = new Rect(window.get_work_area_for_monitor(this._monitorNr));
 
-        const layoutPickerTileType = this._layoutPicker.tileType;
-        const isPicking = layoutPickerTileType !== LayoutPickerTileType.NONE;
+        // An explicit picker selection always takes precedence over the edge
+        // detection, otherwise a physically detected edge could override it
+        // (e.g. show a quarter while the picker selected a half).
+        const pickedRect = this._getPickedTileRect(workArea);
+        if (pickedRect) {
+            if (this._latestPreviewTimerId) {
+                GLib.Source.remove(this._latestPreviewTimerId);
+                this._latestPreviewTimerId = 0;
+            }
+
+            this._tileRect = pickedRect;
+            this._tilePreview.open(window, this._tileRect.meta, this._monitorNr);
+            return;
+        }
 
         const vDetectionSize = Settings.getInt('vertical-preview-area');
-        const pointerAtTopEdge = this._lastPointerPos.y <= workArea.y + vDetectionSize ||
-            layoutPickerTileType === LayoutPickerTileType.TOP ||
-            layoutPickerTileType === LayoutPickerTileType.MAXIMIZE;
-        const pointerAtBottomEdge = this._lastPointerPos.y >= workArea.y2 - vDetectionSize ||
-            layoutPickerTileType === LayoutPickerTileType.BOTTOM;
+        const pointerAtTopEdge = this._lastPointerPos.y <= workArea.y + vDetectionSize;
+        const pointerAtBottomEdge = this._lastPointerPos.y >= workArea.y2 - vDetectionSize;
         const hDetectionSize = Settings.getInt('horizontal-preview-area');
-        const pointerAtLeftEdge = this._lastPointerPos.x <= workArea.x + hDetectionSize ||
-            layoutPickerTileType === LayoutPickerTileType.LEFT;
-        const pointerAtRightEdge = this._lastPointerPos.x >= workArea.x2 - hDetectionSize ||
-            layoutPickerTileType === LayoutPickerTileType.RIGHT;
+        const pointerAtLeftEdge = this._lastPointerPos.x <= workArea.x + hDetectionSize;
+        const pointerAtRightEdge = this._lastPointerPos.x >= workArea.x2 - hDetectionSize;
         // Also use window's pos for top and bottom area detection for quarters
         // because global.get_pointer's y isn't accurate (no idea why...) when
         // grabbing the titlebar & slowly going from the left/right sides to
@@ -563,17 +613,10 @@ export default class TilingMoveHandler {
         const titleBarGrabbed = this._lastPointerPos.y - wRect.y < 50;
         const windowAtTopEdge = titleBarGrabbed && wRect.y === workArea.y;
         const windowAtBottomEdge = wRect.y >= workArea.y2 - 75;
-        // An explicit picker selection always takes precedence over the edge
-        // detection, otherwise a physically detected edge could override it
-        // (e.g. show a quarter while the picker selected a half).
-        const tileTopLeftQuarter = layoutPickerTileType === LayoutPickerTileType.Q2 ||
-            !isPicking && pointerAtLeftEdge && (pointerAtTopEdge || windowAtTopEdge);
-        const tileTopRightQuarter = layoutPickerTileType === LayoutPickerTileType.Q1 ||
-            !isPicking && pointerAtRightEdge && (pointerAtTopEdge || windowAtTopEdge);
-        const tileBottomLeftQuarter = layoutPickerTileType === LayoutPickerTileType.Q3 ||
-            !isPicking && pointerAtLeftEdge && (pointerAtBottomEdge || windowAtBottomEdge);
-        const tileBottomRightQuarter = layoutPickerTileType === LayoutPickerTileType.Q4 ||
-            !isPicking && pointerAtRightEdge && (pointerAtBottomEdge || windowAtBottomEdge);
+        const tileTopLeftQuarter = pointerAtLeftEdge && (pointerAtTopEdge || windowAtTopEdge);
+        const tileTopRightQuarter = pointerAtRightEdge && (pointerAtTopEdge || windowAtTopEdge);
+        const tileBottomLeftQuarter = pointerAtLeftEdge && (pointerAtBottomEdge || windowAtBottomEdge);
+        const tileBottomRightQuarter = pointerAtRightEdge && (pointerAtBottomEdge || windowAtBottomEdge);
 
         if (tileTopLeftQuarter) {
             this._tileRect = Twm.getTileFor('tile-topleft-quarter', workArea, this._monitorNr);
@@ -594,15 +637,13 @@ export default class TilingMoveHandler {
             const shouldMaximize =
                     isLandscape && !Settings.getBoolean('enable-hold-maximize-inverse-landscape') ||
                     !isLandscape && !Settings.getBoolean('enable-hold-maximize-inverse-portrait');
-            const onlyMaximize = !isPicking &&
-                Settings.getBoolean('enable-layout-picker');
-            const tileRect = onlyMaximize || shouldMaximize && !isPicking ||
-                    layoutPickerTileType === LayoutPickerTileType.MAXIMIZE
+            // The layout picker offers the top half itself, so don't toggle
+            // to it when holding the window at the top edge.
+            const onlyMaximize = this._layoutPicker.isAvailable();
+            const tileRect = onlyMaximize || shouldMaximize
                 ? workArea
                 : Twm.getTileFor('tile-top-half', workArea, this._monitorNr);
-            const holdTileRect = !onlyMaximize &&
-                    (shouldMaximize && !isPicking ||
-                        layoutPickerTileType === LayoutPickerTileType.TOP)
+            const holdTileRect = !onlyMaximize && shouldMaximize
                 ? Twm.getTileFor('tile-top-half', workArea, this._monitorNr)
                 : workArea;
             // Dont open preview / start new timer if preview was already one for the top

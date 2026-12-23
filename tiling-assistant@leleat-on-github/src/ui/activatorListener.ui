@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<interface domain="tiling-assistant@leleat-on-github">
+  <object class="GtkEventControllerKey" id="eventKeyController">
+    <signal name="key-pressed" handler="_onKeyPressed" swapped="no"/>
+    <signal name="key-released" handler="_onKeyReleased" swapped="no"/>
+  </object>
+
+  <template class="ActivatorListener" parent="AdwActionRow">
+    <signal name="activated" handler="_onActivated" swapped="no"/>
+    <property name="activatable">True</property>
+    <property name="tooltip-text" translatable="yes">Click to change the activator. Then hold any combination of Shift, Ctrl, Alt and Super and release a key to save it. Press the right or middle mouse button on this row to use that button (together with the held keys). Press Backspace to disable the activator or Escape to cancel.</property>
+    <child>
+      <object class="GtkLabel" id="activatorLabel">
+        <property name="label" translatable="yes">Disabled</property>
+      </object>
+    </child>
+    <child>
+      <object class="GtkButton" id="clearButton">
+        <property name="sensitive">0</property>
+        <property name="focus-on-click">0</property>
+        <property name="valign">center</property>
+        <property name="icon-name">edit-undo-symbolic</property>
+        <property name="tooltip-text" translatable="yes">Disable the activator</property>
+        <signal name="clicked" handler="_onClearButtonClicked" swapped="no"/>
+        <style>
+          <class name="flat"/>
+        </style>
+      </object>
+    </child>
+  </template>
+</interface>

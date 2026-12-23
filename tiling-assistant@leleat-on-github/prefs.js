@@ -2,8 +2,10 @@ import { Gdk, Gio, GLib, Gtk } from './src/dependencies/prefs/gi.js';
 import { ExtensionPreferences } from './src/dependencies/prefs.js';
 
 import LayoutPrefs from './src/prefs/layoutsPrefs.js';
-import { Shortcuts } from './src/common.js';
+import LayoutPickerPrefs from './src/prefs/layoutPickerPrefs.js';
+import { MoveModeActivator, Shortcuts } from './src/common.js';
 import './src/prefs/shortcutListener.js';
+import './src/prefs/activatorListener.js';
 
 export default class Prefs extends ExtensionPreferences {
     fillPreferencesWindow(window) {
@@ -47,11 +49,15 @@ export default class Prefs extends ExtensionPreferences {
         this._bindComboRows(settings, builder);
         this._bindRadioButtons(settings, builder);
         this._bindKeybindings(settings, builder);
+        this._bindActivators(settings, builder);
         this._bindColorButtons(settings, builder);
 
         // LayoutPrefs manages everything related to layouts on the
         // prefs side (including the keyboard shortcuts)
         new LayoutPrefs(settings, builder, this.path);
+
+        // LayoutPickerPrefs manages the layouts shown in the layout picker
+        new LayoutPickerPrefs(settings, builder);
 
         // Set visibility for deprecated settings
         this._setDeprecatedSettings(settings, builder);
@@ -118,10 +124,7 @@ export default class Prefs extends ExtensionPreferences {
     */
     _bindComboRows(settings, builder) {
         const comboRows = [
-            'focus-hint-outline-style',
-            'move-adaptive-tiling-mod',
-            'move-favorite-layout-mod',
-            'ignore-ta-mod'
+            'focus-hint-outline-style'
         ];
 
         comboRows.forEach(key => {
@@ -213,6 +216,19 @@ export default class Prefs extends ExtensionPreferences {
         shortcuts.forEach(key => {
             const shortcut = builder.get_object(key.replaceAll('-', '_'));
             shortcut.initialize(key, settings);
+        });
+    }
+
+    /*
+    * Bind the move mode activator widgets to settings.
+    */
+    _bindActivators(settings, builder) {
+        // The extension does this as well but the prefs may be opened first
+        MoveModeActivator.migrateLegacySettings(settings);
+
+        Object.values(MoveModeActivator.KEYS).forEach(key => {
+            const activator = builder.get_object(key.replaceAll('-', '_'));
+            activator.initialize(key, settings);
         });
     }
 

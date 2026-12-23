@@ -242,19 +242,41 @@
 		<key name="enable-layout-picker" type="b">
 			<default>true</default>
 		</key>
+		<key name="layout-picker-layouts" type="as">
+			<!-- The layouts shown in the layout picker while moving a window.
+			Each entry is a JSON string: { "name": string, "rects": [{ x, y, width, height }] }
+			with the rects relative to the work area (0 to 1). -->
+			<default><![CDATA[[
+				'{"name":"Top / Bottom","rects":[{"x":0,"y":0,"width":1,"height":0.5},{"x":0,"y":0.5,"width":1,"height":0.5}]}',
+				'{"name":"Left / Right","rects":[{"x":0,"y":0,"width":0.5,"height":1},{"x":0.5,"y":0,"width":0.5,"height":1}]}',
+				'{"name":"Quarters","rects":[{"x":0,"y":0,"width":0.5,"height":0.5},{"x":0.5,"y":0,"width":0.5,"height":0.5},{"x":0,"y":0.5,"width":0.5,"height":0.5},{"x":0.5,"y":0.5,"width":0.5,"height":0.5}]}',
+				'{"name":"Maximize","rects":[{"x":0,"y":0,"width":1,"height":1}]}'
+			]]]></default>
+		</key>
 		<key name="adapt-edge-tiling-to-favorite-layout" type="b">
 			<default>false</default>
 		</key>
+		<!-- The move mode activators: all the listed tokens need to be pressed
+		while moving a window to activate the mode. Possible tokens:
+		shift, ctrl, alt, super, rmb (right mouse button), mmb (middle mouse button) -->
+		<key name="move-adaptive-tiling-activator" type="as">
+			<default>['ctrl']</default>
+		</key>
+		<key name="move-favorite-layout-activator" type="as">
+			<default>['alt']</default>
+		</key>
+		<key name="ignore-ta-activator" type="as">
+			<default>[]</default>
+		</key>
+		<!-- Deprecated: replaced by the '-activator' keys above. Only kept to
+		migrate the old values. 0: Disabled, 1: Ctrl, 2: Alt, 3: RMB, 4: Meta -->
 		<key name="move-adaptive-tiling-mod" type="i">
-			<!-- 0: Disabled, 1: Ctrl, 2: Alt, 3: RMB, 4: Meta -->
 			<default>1</default>
 		</key>
 		<key name="move-favorite-layout-mod" type="i">
-			<!-- 0: Disabled, 1: Ctrl, 2: Alt, 3: RMB, 4: Meta -->
 			<default>2</default>
 		</key>
 		<key name="ignore-ta-mod" type="i">
-			<!-- 0: Disabled, 1: Ctrl, 2: Alt, 3: RMB, 4: Meta -->
 			<default>0</default>
 		</key>
 		<key name="vertical-preview-area" type="i">

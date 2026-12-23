@@ -181,6 +181,170 @@ export class MoveModes {
     static IGNORE_TA = 3;
 }
 
+/**
+ * Helpers for the activators of the move modes (e.g. 'Adaptive Tiling').
+ * An activator is a list of tokens, which all need to be pressed while moving
+ * a window to activate the mode. For example: ['ctrl', 'shift'] or ['rmb'].
+ */
+export class MoveModeActivator {
+    /** The tokens in the order they're shown to the user. */
+    static TOKENS = Object.freeze(['shift', 'ctrl', 'alt', 'super', 'rmb', 'mmb']);
+
+    /** The gsettings keys ('as') of the activators in the order of MoveModes */
+    static KEYS = Object.freeze({
+        [MoveModes.ADAPTIVE_TILING]: 'move-adaptive-tiling-activator',
+        [MoveModes.FAVORITE_LAYOUT]: 'move-favorite-layout-activator',
+        [MoveModes.IGNORE_TA]: 'ignore-ta-activator'
+    });
+
+    /**
+     * The deprecated gsettings keys ('i') of the activators. They map to the
+     * new keys and are only kept around to migrate old settings.
+     */
+    static LEGACY_KEYS = Object.freeze({
+        'move-adaptive-tiling-mod': 'move-adaptive-tiling-activator',
+        'move-favorite-layout-mod': 'move-favorite-layout-activator',
+        'ignore-ta-mod': 'ignore-ta-activator'
+    });
+
+    /** The meaning of the deprecated int values. 0 was 'Disabled'. */
+    static LEGACY_VALUES = Object.freeze([[], ['ctrl'], ['alt'], ['rmb'], ['super']]);
+
+    /**
+     * @param {string[]} tokens
+     * @returns {string[]} the unique, known tokens in the canonical order.
+     */
+    static sanitize(tokens) {
+        return this.TOKENS.filter(t => tokens.includes(t));
+    }
+
+    /**
+     * Converts the deprecated int settings to the new string array settings.
+     * Only user-set values are migrated and the old keys are reset afterwards.
+     *
+     * @param {import("./dependencies/gi.js").Gio.Settings} settings
+     */
+    static migrateLegacySettings(settings) {
+        for (const [oldKey, newKey] of Object.entries(this.LEGACY_KEYS)) {
+            if (settings.get_user_value(oldKey) === null)
+                continue;
+
+            const tokens = this.LEGACY_VALUES[settings.get_int(oldKey)];
+            if (tokens)
+                settings.set_strv(newKey, tokens);
+
+            settings.reset(oldKey);
+        }
+    }
+}
+
+/**
+ * Helpers for the layouts shown in the 'Layout Picker' while moving a window.
+ * The layouts are saved in the 'layout-picker-layouts' gsetting as an array of
+ * JSON strings: { name: string, rects: { x, y, width, height }[] }. The rects
+ * are relative to the work area (i.e. their values range from 0 to 1).
+ */
+export class LayoutPickerLayouts {
+    static KEY = 'layout-picker-layouts';
+    static MAX_RECTS = 16;
+
+    /** Rects that match these shortcuts tile like the keyboard shortcuts do. */
+    static TILE_SHORTCUTS = Object.freeze([
+        ['tile-maximize', { x: 0, y: 0, width: 1, height: 1 }],
+        ['tile-left-half', { x: 0, y: 0, width: 0.5, height: 1 }],
+        ['tile-right-half', { x: 0.5, y: 0, width: 0.5, height: 1 }],
+        ['tile-top-half', { x: 0, y: 0, width: 1, height: 0.5 }],
+        ['tile-bottom-half', { x: 0, y: 0.5, width: 1, height: 0.5 }],
+        ['tile-topleft-quarter', { x: 0, y: 0, width: 0.5, height: 0.5 }],
+        ['tile-topright-quarter', { x: 0.5, y: 0, width: 0.5, height: 0.5 }],
+        ['tile-bottomleft-quarter', { x: 0, y: 0.5, width: 0.5, height: 0.5 }],
+        ['tile-bottomright-quarter', { x: 0.5, y: 0.5, width: 0.5, height: 0.5 }]
+    ]);
+
+    /**
+     * @param {string[]} strv the raw gsetting value.
+     * @returns {{name: string, rects: {x: number, y: number, width: number,
+     *      height: number}[]}[]} the valid layouts.
+     */
+    static parse(strv) {
+        const layouts = [];
+
+        for (const str of strv) {
+            let layout = null;
+
+            try {
+                layout = this.validate(JSON.parse(str));
+            } catch {
+                layout = null;
+            }
+
+            if (layout)
+                layouts.push(layout);
+        }
+
+        return layouts;
+    }
+
+    /**
+     * @param {{name: string, rects: object[]}[]} layouts
+     * @returns {string[]} the value to save to the gsetting.
+     */
+    static serialize(layouts) {
+        return layouts.map(({ name, rects }) => JSON.stringify({
+            name,
+            rects: rects.map(({ x, y, width, height }) => ({ x, y, width, height }))
+        }));
+    }
+
+    /**
+     * @param {object} layout a parsed layout.
+     * @returns {{name: string, rects: object[]}|null} a cleaned up copy of
+     *      the layout or null, if the layout is invalid.
+     */
+    static validate(layout) {
+        if (!layout || typeof layout !== 'object' || !Array.isArray(layout.rects))
+            return null;
+
+        const isRatio = v => typeof v === 'number' && Number.isFinite(v) && v >= 0 && v <= 1;
+        const rects = [];
+
+        for (const rect of layout.rects.slice(0, this.MAX_RECTS)) {
+            if (!rect || typeof rect !== 'object')
+                return null;
+
+            const { x, y, width, height } = rect;
+            if (!isRatio(x) || !isRatio(y) || !isRatio(width) || !isRatio(height))
+                return null;
+
+            if (width <= 0 || height <= 0 || x + width > 1.001 || y + height > 1.001)
+                return null;
+
+            rects.push({ x, y, width, height });
+        }
+
+        if (!rects.length)
+            return null;
+
+        return {
+            name: typeof layout.name === 'string' ? layout.name : '',
+            rects
+        };
+    }
+
+    /**
+     * @param {{x: number, y: number, width: number, height: number}} rect
+     * @returns {string|null} the tiling shortcut the rect corresponds to.
+     */
+    static getTileShortcut(rect) {
+        const equals = (a, b) => Math.abs(a - b) < 0.001;
+        const match = this.TILE_SHORTCUTS.find(([, r]) =>
+            equals(r.x, rect.x) && equals(r.y, rect.y) &&
+            equals(r.width, rect.width) && equals(r.height, rect.height));
+
+        return match ? match[0] : null;
+    }
+}
+
 export class Orientation {
     static H = 1;
     static V = 2;

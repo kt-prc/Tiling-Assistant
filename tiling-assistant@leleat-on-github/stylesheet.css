@@ -17,6 +17,7 @@
     border-radius: 20px;
 }
 
-.tiling-menu-container > StBoxLayout > StIcon {
-    icon-size: 64px;
+.tiling-menu-container > StBoxLayout > .tiling-menu-layout {
+    width: 64px;
+    height: 64px;
 }

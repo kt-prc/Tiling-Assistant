@@ -1,5 +1,21 @@
 # Changelog
 
+## [Unreleased]
+
+### Added
+
+- Make the layouts of the Layout Picker configurable: layouts can be added
+  (from presets or the custom layouts of the 'Layouts' page), reordered and
+  removed in the 'Layout Picker' preference group
+- Allow any combination of Shift, Ctrl, Alt, Super and the right or middle
+  mouse button as a move mode activator instead of a fixed list of 4 options.
+  The old settings are migrated automatically
+
+### Fixed
+
+- Fix the 'Favorite Layout' activator being ignored when determining whether
+  no activator is pressed
+
 ## [56] - 2026-10-08
 
 ### Fixed

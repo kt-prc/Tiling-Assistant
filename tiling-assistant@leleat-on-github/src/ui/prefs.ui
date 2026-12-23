@@ -44,12 +44,41 @@
       <!-- = Group: Layout Picker ================================================================= -->
       <!-- ======================================================================================== -->
       <child>
-        <object class="AdwPreferencesGroup">
+        <object class="AdwPreferencesGroup" id="layout_picker_group">
           <property name="title" translatable="yes" comments="Translators: This is the header for a preference group in the 'General' tab for the picker shown while moving a window">Layout Picker</property>
+          <property name="description" translatable="yes" comments="Translators: This is the description of the 'Layout Picker' preference group in the 'General' tab. Below it the layouts shown in the picker are listed">The layouts listed below are shown in the Layout Picker in this order. Hover a tile of a layout while moving a window to tile the window to it.</property>
+          <property name="header-suffix">
+            <object class="GtkBox">
+              <property name="valign">center</property>
+              <property name="spacing">6</property>
+              <property name="sensitive"
+                        bind-source="enable_layout_picker"
+                        bind-property="active"
+                        bind-flags="sync-create"/>
+              <child>
+                <object class="GtkMenuButton" id="add_layout_picker_layout_button">
+                  <property name="icon-name">list-add-symbolic</property>
+                  <property name="tooltip-text" translatable="yes" comments="Translators: This is a tooltip for a button in the 'Layout Picker' preference group in the 'General' tab">Add a layout to the Layout Picker</property>
+                  <style>
+                    <class name="flat"/>
+                  </style>
+                </object>
+              </child>
+              <child>
+                <object class="GtkButton" id="reset_layout_picker_layouts_button">
+                  <property name="icon-name">edit-undo-symbolic</property>
+                  <property name="tooltip-text" translatable="yes" comments="Translators: This is a tooltip for a button in the 'Layout Picker' preference group in the 'General' tab">Restore the default layouts of the Layout Picker</property>
+                  <style>
+                    <class name="flat"/>
+                  </style>
+                </object>
+              </child>
+            </object>
+          </property>
           <child>
             <object class="AdwSwitchRow" id="enable_layout_picker">
               <property name="title" translatable="yes" comments="Translators: This is a setting in the 'Layout Picker' preference group in the 'General' tab. When enabled, a menu with tiling options is revealed while dragging a window">Show Layout Picker</property>
-              <property name="subtitle" translatable="yes" comments="Translators: This is the explanation for the 'Show Layout Picker' under the 'Layout Picker' preference group in the 'General' tab">When moving a window, reveal a menu at the top of the screen to pick a tile (halves, quarters or maximize) with the pointer.</property>
+              <property name="subtitle" translatable="yes" comments="Translators: This is the explanation for the 'Show Layout Picker' under the 'Layout Picker' preference group in the 'General' tab">When moving a window, reveal a menu at the top of the screen to pick a tile with the pointer.</property>
             </object>
           </child>
         </object>
@@ -524,63 +553,33 @@
             </object>
           </child>
           <child>
-            <object class="AdwComboRow" id="move_adaptive_tiling_mod">
-              <property name="title" translatable="yes" comments="Translators: This is a setting in the 'Other' preference group in the 'General' tab. This will set the modifier to activate the move mode 'Adaptive Tiling'">'Adaptive Tiling' Move Mode Activator</property>
+            <object class="ActivatorListener" id="move_adaptive_tiling_activator">
+              <property name="title" translatable="yes" comments="Translators: This is a setting in the 'Other' preference group in the 'General' tab. This will set the keys to activate the move mode 'Adaptive Tiling'">'Adaptive Tiling' Move Mode Activator</property>
+              <property name="subtitle" translatable="yes" comments="Translators: This is the explanation for a move mode activator setting in the 'Other' preference group in the 'General' tab">Hold these keys or mouse buttons while moving a window to use the 'Adaptive Tiling' mode</property>
               <property name="visible"
                         bind-source="enable_advanced_experimental_features"
                         bind-property="active"
                         bind-flags="sync-create"/>
-              <property name="model">
-                <object class="GtkStringList">
-                  <items>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Disabled</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Ctrl</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Alt</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab. RMB refers to the right mouse button">RMB</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Super</item>
-                  </items>
-                </object>
-              </property>
             </object>
           </child>
           <child>
-            <object class="AdwComboRow" id="move_favorite_layout_mod">
-              <property name="title" translatable="yes" comments="Translators: This is a setting in the 'Other' preference group in the 'General' tab. This will set the modifier to activate the move mode 'Favorite Layout'">'Favorite Layout' Move Mode Activator</property>
+            <object class="ActivatorListener" id="move_favorite_layout_activator">
+              <property name="title" translatable="yes" comments="Translators: This is a setting in the 'Other' preference group in the 'General' tab. This will set the keys to activate the move mode 'Favorite Layout'">'Favorite Layout' Move Mode Activator</property>
+              <property name="subtitle" translatable="yes" comments="Translators: This is the explanation for a move mode activator setting in the 'Other' preference group in the 'General' tab">Hold these keys or mouse buttons while moving a window to use the 'Favorite Layout' mode</property>
               <property name="visible"
                         bind-source="enable_advanced_experimental_features"
                         bind-property="active"
                         bind-flags="sync-create"/>
-              <property name="model">
-                <object class="GtkStringList">
-                  <items>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Disabled</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Ctrl</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Alt</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab. RMB refers to the right mouse button">RMB</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Super</item>
-                  </items>
-                </object>
-              </property>
             </object>
           </child>
           <child>
-            <object class="AdwComboRow" id="ignore_ta_mod">
-              <property name="title" translatable="yes" comments="Translators: This is a setting in the 'Other' preference group in the 'General' tab. This will set the modifier to activate the move mode 'Ignore Tiling Assistant'">'Ignore Tiling Assistant' Mode Activator</property>
+            <object class="ActivatorListener" id="ignore_ta_activator">
+              <property name="title" translatable="yes" comments="Translators: This is a setting in the 'Other' preference group in the 'General' tab. This will set the keys to activate the move mode 'Ignore Tiling Assistant'">'Ignore Tiling Assistant' Mode Activator</property>
+              <property name="subtitle" translatable="yes" comments="Translators: This is the explanation for a move mode activator setting in the 'Other' preference group in the 'General' tab">Hold these keys or mouse buttons while moving a window to use the 'Ignore Tiling Assistant' mode</property>
               <property name="visible"
                         bind-source="enable_advanced_experimental_features"
                         bind-property="active"
                         bind-flags="sync-create"/>
-              <property name="model">
-                <object class="GtkStringList">
-                  <items>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Disabled</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Ctrl</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Alt</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab. RMB refers to the right mouse button">RMB</item>
-                    <item translatable="yes" comments="Translators: This is a modifier for 'Adaptive Tiling Move Mode Activator' in the 'Other' preference group in the 'General' tab">Super</item>
-                  </items>
-                </object>
-              </property>
             </object>
           </child>
           <child>
